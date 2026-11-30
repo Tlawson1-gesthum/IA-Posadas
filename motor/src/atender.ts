@@ -10,6 +10,8 @@ import { enviarTexto, type MensajeEntrante } from "./whatsapp.js";
 const ERROR = "Uh, se me trabó algo. Ya le aviso a alguien del equipo para que te responda.";
 const MUCHOS_MENSAJES = "Recibimos muchos mensajes seguidos. Para seguir, escribinos más tarde.";
 const SIN_SALDO = "Ahora no puedo responderte por acá. Ya le aviso a alguien del equipo.";
+// Ayuda Pensa (plantilla soporte) no le pasa la charla a nadie: nadie recibía el aviso (Tomás, 30/11/2026).
+const SOPORTE_SIN_RESPUESTA = "Ahora no puedo responderte por acá. Puede ser un tema de configuración interna: avisale a Tomás y él lo corrige.";
 /** Si alguien del equipo escribió hace menos de esto en una charla derivada de soporte, el agente no se mete. */
 const EQUIPO_ACTIVO_MS = 30 * 60_000;
 
@@ -64,13 +66,15 @@ export async function atender(m: MensajeEntrante, opciones: Opciones = {}): Prom
   // En la ayuda del sistema (plantilla soporte) la persona sigue trabajando y pregunta otras cosas: el agente vuelve a
   // responder si nadie del equipo escribió en la última media hora. La consulta pasada sigue anotada para el equipo.
   // (Antes quedaba callado para siempre: en Gozza, del 06/11 al 20/11 nadie le contestó cinco preguntas.)
+  const soporte = ficha.plantilla === "soporte";
   let pasadaAlEquipo: string | undefined;
   if (conv.estado === "humano") {
-    if (ficha.plantilla !== "soporte") return;
+    if (!soporte) return;
     const [detalle, guardados] = await Promise.all([almacen.detalleConversacion(conv.id), almacen.mensajes(conv.id)]);
     const delEquipo = guardados.filter((t) => t.rol === "humano").at(-1);
     if (delEquipo && Date.now() - Date.parse(delEquipo.creado) < EQUIPO_ACTIVO_MS) return;
-    pasadaAlEquipo = detalle?.derivada_resumen || "una consulta anterior";
+    // Desde el 30/11 soporte no deriva: una charla vieja derivada sigue normal, sin prometer que el equipo responde.
+    void detalle;
   }
 
   const contestar = async (texto: string, extra: { herramientas?: string[]; tokensEntrada?: number; tokensSalida?: number; usd?: number } = {}) => {
@@ -110,9 +114,9 @@ export async function atender(m: MensajeEntrante, opciones: Opciones = {}): Prom
   }
 
   if (gastoMes >= ficha.tope_usd_mes) {
-    await almacen.derivar(conv.id, "otro", "Se alcanzó el tope de gasto mensual del agente.");
+    if (!soporte) await almacen.derivar(conv.id, "otro", "Se alcanzó el tope de gasto mensual del agente.");
     await evento("tope_mes", `Se alcanzó el tope mensual de US$ ${ficha.tope_usd_mes}`);
-    return contestar(SIN_SALDO);
+    return contestar(soporte ? SOPORTE_SIN_RESPUESTA : SIN_SALDO);
   }
 
   // El historial se lee sin el mensaje recién guardado: el cerebro lo recibe aparte.
@@ -126,8 +130,9 @@ export async function atender(m: MensajeEntrante, opciones: Opciones = {}): Prom
   } catch (e) {
     console.error(`Ficha ${ficha.id}: falló el cerebro`, e);
     const detalle = `Error del agente: ${(e as Error).message}`.slice(0, 300);
-    await almacen.derivar(conv.id, "otro", detalle);
     await evento("error", detalle);
+    if (soporte) return contestar(SOPORTE_SIN_RESPUESTA);
+    await almacen.derivar(conv.id, "otro", detalle);
     await opciones.alDerivar?.("otro", detalle, conv.id);
     return contestar(ERROR);
   }
@@ -139,7 +144,7 @@ export async function atender(m: MensajeEntrante, opciones: Opciones = {}): Prom
       usd: r.uso.usd,
     });
   }
-  if (r.derivada) {
+  if (r.derivada && !soporte) {
     // Si ya estaba derivada, el resumen nuevo no borra lo que el equipo todavía no respondió.
     if (pasadaAlEquipo) r.derivada.resumen = `${r.derivada.resumen} (Antes: ${pasadaAlEquipo})`.slice(0, 2000);
     await almacen.derivar(conv.id, r.derivada.motivo, r.derivada.resumen);

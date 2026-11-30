@@ -21,6 +21,7 @@ const MAX_TURNOS = 20;
 /** Vueltas máximas de herramientas por mensaje, para que un error no gire en falso. */
 const MAX_VUELTAS = 5;
 
+const SOPORTE_SI_FALLA = "Uh, se me trabó algo. Probá preguntarme de nuevo; si sigue, avisale a Tomás y él lo corrige.";
 const TEXTO_SI_FALLA = "Uh, se me trabó algo. Ya le aviso a alguien del equipo para que te responda.";
 
 /** Red de seguridad: deja el texto como lo muestra WhatsApp, aunque el modelo se escape del formato. */
@@ -45,7 +46,9 @@ export async function responder(
   credencial?: string,
 ): Promise<Respuesta> {
   const ctx: ContextoHerramienta = { ficha, telefono, credencial };
-  const herramientas = ficha.herramientas.map((nombre) => {
+  // Soporte (Ayuda Pensa): sin derivar a una persona, nadie recibe ese aviso. Si no sabe, le dice que le avise a Tomás.
+  const habilitadas = ficha.plantilla === "soporte" ? ficha.herramientas.filter((h) => h !== "derivar_a_persona") : ficha.herramientas;
+  const herramientas = habilitadas.map((nombre) => {
     const h = REGISTRO[nombre];
     if (!h) throw new Error(`Herramienta desconocida en la ficha ${ficha.id}: ${nombre}`);
     return h;
@@ -99,7 +102,7 @@ export async function responder(
       1_000_000;
 
     if (r.stop_reason === "refusal") {
-      return { texto: TEXTO_SI_FALLA, derivada: { motivo: "otro", resumen: "El modelo no pudo responder." }, herramientasUsadas, uso };
+      return { texto: ficha.plantilla === "soporte" ? SOPORTE_SI_FALLA : TEXTO_SI_FALLA, derivada: { motivo: "otro", resumen: "El modelo no pudo responder." }, herramientasUsadas, uso };
     }
 
     const llamadas = r.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
@@ -136,5 +139,5 @@ export async function responder(
     mensajes.push({ role: "user", content: resultados });
   }
 
-  return { texto: TEXTO_SI_FALLA, derivada: { motivo: "otro", resumen: "El agente no llegó a una respuesta." }, herramientasUsadas, uso };
+  return { texto: ficha.plantilla === "soporte" ? SOPORTE_SI_FALLA : TEXTO_SI_FALLA, derivada: { motivo: "otro", resumen: "El agente no llegó a una respuesta." }, herramientasUsadas, uso };
 }
