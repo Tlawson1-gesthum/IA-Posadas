@@ -5,7 +5,7 @@ import { atender } from "./atender.js";
 import { avisarEquipo } from "./avisos.js";
 import { fichaDesdeFila } from "./fichas.js";
 import { FOTO_ENVIADA } from "./herramientas/viandas.js";
-import { enviarMensaje, paraInstagram, tokenDe, VENTANA_MS, type EcoInstagram, type MensajeInstagram } from "./instagram.js";
+import { burbujas, enviarMensaje, paraInstagram, tokenDe, VENTANA_MS, type EcoInstagram, type MensajeInstagram } from "./instagram.js";
 
 const normal = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -50,7 +50,7 @@ export async function atenderMensajeInstagram(m: MensajeInstagram): Promise<void
     { phoneNumberId: negocio, de, waId: `ig:${m.mid}`, texto: m.texto, noSoportado, nota: m.nota },
     {
       ficha,
-      enviar: async (texto) => enviarMensaje(m.cuenta, await tokenDe(ficha), m.de, texto),
+      enviar: async (texto) => enviarMensaje(m.cuenta, await tokenDe(ficha), m.de, texto, true),
       alDerivar: (motivo, resumen, conversacionId) => avisarEquipo(ficha.id, conversacionId, "Charla de Instagram para una persona", `${motivo}: ${resumen}`),
       alGuardar: avisarMencion,
     },
@@ -69,11 +69,13 @@ export function esNuestro(eco: EcoInstagram, recientes: { rol: string; texto: st
   const texto = comparable(eco.texto);
   if (!texto) return true;
   if (texto.startsWith("[charla reiniciada")) return true;
-  // Igual a un mensaje del motor, o una parte larga de uno (los largos salen en partes). Un "gracias" suelto no alcanza.
+  // Igual a un mensaje del motor, a una de sus burbujas (el agente escribe en varios mensajes cortos, aunque sean
+  // de dos palabras) o a una parte larga de uno (los largos salen en partes). Un "gracias" suelto no alcanza.
   return recientes.some((m) => {
     if (m.rol === "cliente" || ahora - Date.parse(m.creado) >= VENTANA_PROPIOS_MS) return false;
     const propio = comparable(m.texto);
-    return propio === texto || (texto.length >= 20 && propio.includes(texto));
+    if (propio === texto || (texto.length >= 20 && propio.includes(texto))) return true;
+    return m.rol === "agente" && burbujas(m.texto).some((b) => comparable(b) === texto);
   });
 }
 

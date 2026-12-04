@@ -13,6 +13,7 @@ delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 process.env.INSTAGRAM_VERIFY_TOKEN = "verifica-prueba";
 process.env.INSTAGRAM_APP_SECRET = "secreto-prueba";
 process.env.INSTAGRAM_TOKEN_GOZZA = "token-simulado";
+process.env.INSTAGRAM_PAUSA_BURBUJA_MS = "0";
 process.env.INSTAGRAM_ESPERA_ECO_MS = "150"; // en Vercel espera 8 s a que el agente guarde lo que mandó
 if (!CON_IA) process.env.ANTHROPIC_API_KEY = process.env.MORFI_ANTHROPIC_API_KEY = "simulada";
 
@@ -192,6 +193,11 @@ ver(!esNuestro({ cuenta: CUENTA, para: "x", mid: "m_otra", texto: "", adjunto: "
 ver(esNuestro({ cuenta: CUENTA, para: "x", mid: "m", texto: "[Charla reiniciada: el agente vuelve a responder, sin memoria de lo anterior]" }, []), "El aviso de /reiniciar no cuenta como una persona");
 ver(esNuestro({ cuenta: CUENTA, para: "x", mid: "m", texto: "Segunda parte, con el link para pedir" }, [{ rol: "agente", texto: "**Primera** parte\nSegunda parte, con el link para pedir", creado: recien }]), "Una parte de un mensaje largo del agente tampoco");
 ver(!esNuestro({ cuenta: CUENTA, para: "x", mid: "m", texto: "Gracias!" }, [{ rol: "agente", texto: "¡Gracias por escribirnos!", creado: recien }]), "Un \"Gracias!\" escrito a mano no se confunde con el agente");
+const { burbujas } = await import("../src/instagram.js");
+const enBurbujas = "Hola!\n\nSí, hacemos viandas. El menú cambia todos los días\n\n¿Cuántos días por semana las querés?";
+ver(burbujas(enBurbujas).length === 3 && burbujas("Una línea\notra línea").length === 1, "Lo que el agente separa con una línea en blanco sale en mensajes aparte", JSON.stringify(burbujas(enBurbujas)));
+ver(esNuestro({ cuenta: CUENTA, para: "x", mid: "m", texto: "Hola!" }, [{ rol: "agente", texto: enBurbujas, creado: recien }]), "Una burbuja corta del agente (\"Hola!\") no cuenta como una persona");
+ver(!esNuestro({ cuenta: CUENTA, para: "x", mid: "m", texto: "Hola!" }, [{ rol: "humano", texto: enBurbujas, creado: recien }]), "Pero si esa charla la escribió una persona, un \"Hola!\" suyo sigue siendo de una persona");
 ver(!esNuestro({ cuenta: CUENTA, para: "x", mid: "m", texto: "ok" }, [{ rol: "agente", texto: "ok, gracias", creado: new Date(Date.now() - 3600_000).toISOString() }]), "Un texto igual a uno del agente de hace una hora sí es de una persona");
 
 // 5. Ventana de 24 horas

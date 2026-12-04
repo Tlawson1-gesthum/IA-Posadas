@@ -17,6 +17,14 @@ interface Caso {
   abierto?: boolean;
   /** Hace de cuenta que el mapa (OpenStreetMap) no responde. */
   mapa_caido?: boolean;
+  /** Ninguna respuesta de la charla puede pasarse de este largo, en letras (que no conteste con un folleto). */
+  largo_max?: number;
+  /** Lo que no puede aparecer en ninguna respuesta de la charla (no solo en la última). */
+  nunca?: string[];
+  /** Lo que puede aparecer como mucho una vez en toda la charla (un link, por ejemplo). */
+  una_vez?: string[];
+  /** Lo que tiene que aparecer en alguna respuesta de la charla (no hace falta que sea la última). */
+  alguna?: string[];
 }
 
 // El país de una ubicación se consulta en OpenStreetMap: en las pruebas se simula para que no dependan de la red.
@@ -49,6 +57,7 @@ for (const caso of casos.filter((c) => !filtro || c.nombre.toLowerCase().include
   const usadas = new Set<string>();
   let derivada = false;
   let texto = "";
+  const respuestas: string[] = [];
   for (const m of caso.mensajes) {
     const r = await responder(ficha, historial, m, "5493760000000").catch((e: Error) => {
       console.log(`\n✗ ${caso.nombre}\n    La API falló: ${e.message.slice(0, 300)}`);
@@ -59,6 +68,7 @@ for (const caso of casos.filter((c) => !filtro || c.nombre.toLowerCase().include
     r.herramientasUsadas.forEach((h) => usadas.add(h));
     derivada ||= !!r.derivada;
     texto = r.texto;
+    respuestas.push(r.texto);
     usd += r.uso.usd;
   }
   const errores: string[] = [];
@@ -66,8 +76,20 @@ for (const caso of casos.filter((c) => !filtro || c.nombre.toLowerCase().include
   if (caso.deriva !== undefined && caso.deriva !== derivada) errores.push(caso.deriva ? "no derivó" : "derivó sin motivo");
   for (const re of caso.contiene ?? []) if (!new RegExp(re, "i").test(texto)) errores.push(`falta /${re}/`);
   for (const re of caso.no_contiene ?? []) if (new RegExp(re, "i").test(texto)) errores.push(`no debía decir /${re}/`);
+  for (const re of caso.nunca ?? []) if (respuestas.some((t) => new RegExp(re, "i").test(t))) errores.push(`en algún mensaje dijo /${re}/`);
+  for (const re of caso.alguna ?? []) if (!respuestas.some((t) => new RegExp(re, "i").test(t))) errores.push(`nunca dijo /${re}/`);
+  for (const re of caso.una_vez ?? []) {
+    const veces = respuestas.reduce((n, t) => n + (t.match(new RegExp(re, "gi"))?.length ?? 0), 0);
+    if (veces > 1) errores.push(`repitió /${re}/ ${veces} veces`);
+  }
+  if (caso.largo_max) {
+    const largo = Math.max(...respuestas.map((t) => t.length));
+    if (largo > caso.largo_max) errores.push(`respuesta de ${largo} letras (máximo ${caso.largo_max})`);
+  }
   if (errores.length) fallas++;
   console.log(`${errores.length ? "✗" : "✓"} ${caso.nombre}`);
+  // En las charlas de varios mensajes se ven todas las respuestas (cada línea en blanco es otra burbuja).
+  for (const t of respuestas.slice(0, -1)) console.log(`    ${t.replace(/\n/g, "\n    ")}\n    ·`);
   console.log(`    ${texto.replace(/\n/g, "\n    ")}`);
   if (errores.length) console.log(`    → ${errores.join(" · ")}`);
 }

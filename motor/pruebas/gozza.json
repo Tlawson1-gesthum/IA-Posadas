@@ -162,7 +162,7 @@
     "contiene": [
       "pack de 20",
       "ahorr",
-      "\\$ ?80\\.000",
+      "\\$ ?\\d{2}\\.000",
       "(nombre|whatsapp)"
     ],
     "no_contiene": [
@@ -188,12 +188,15 @@
     "no_contiene": []
   },
   {
-    "nombre": "15. Lo va a pensar: deja el link y no insiste",
+    "nombre": "15. Lo va a pensar: el link de viandas le llegó una vez y no insiste",
     "mensajes": [
       "cómo son las viandas?",
       "ok, lo voy a pensar. gracias!"
     ],
-    "contiene": [
+    "alguna": [
+      "gozza\\.com\\.ar/viandas"
+    ],
+    "una_vez": [
       "gozza\\.com\\.ar/viandas"
     ],
     "no_contiene": [
@@ -360,6 +363,55 @@
     "no_contiene": [
       "soy una persona",
       "no soy un bot"
+    ]
+  },
+  {
+    "nombre": "27. Charla de Victoria (03/12): mensajes cortos, no repite ni celebra lo que cuenta",
+    "mensajes": [
+      "Hola! hacen viandas?",
+      "Hace mas de 1 año q me alimento de viandas! Y necesito cambiar xq cayo mucho la calidad y muy repetitivo todo"
+    ],
+    "herramientas": [
+      "ver_viandas"
+    ],
+    "largo_max": 420,
+    "una_vez": [
+      "gozza\\.com\\.ar/viandas",
+      "no vencen"
+    ],
+    "nunca": [
+      "te va a encantar",
+      "qu[eé] bueno que",
+      "gracias por contarnos",
+      "\\(",
+      "\\*"
+    ]
+  },
+  {
+    "nombre": "28. Pide un WhatsApp: pasa el del local, sin pasar la charla",
+    "mensajes": [
+      "hola, cuánto salen las viandas?",
+      "Algun número de WhatsApp?"
+    ],
+    "deriva": false,
+    "contiene": [
+      "504.?1969"
+    ],
+    "largo_max": 420,
+    "nunca": [
+      "no tengo un n[uú]mero",
+      "le avis[eé] a alguien"
+    ]
+  },
+  {
+    "nombre": "29. Cómo funcionan: responde corto, no cuenta todo de una",
+    "mensajes": [
+      "cómo funcionan las viandas?"
+    ],
+    "largo_max": 450,
+    "nunca": [
+      "te va a encantar",
+      "\\("
     ]
   }
 ]

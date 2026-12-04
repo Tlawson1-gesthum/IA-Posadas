@@ -174,9 +174,29 @@ export function partir(texto: string, tope = 950): string[] {
   return partes.flatMap((p) => (p.length > tope ? p.match(new RegExp(`[\\s\\S]{1,${tope}}`, "g")) ?? [] : [p]));
 }
 
-/** Manda un mensaje directo. Solo funciona dentro de las 24 h desde el último mensaje de la persona (regla de Meta). */
-export async function enviarMensaje(cuenta: string, token: string, destinatario: string, texto: string): Promise<void> {
-  for (const parte of partir(paraInstagram(texto))) {
+/**
+ * Lo que escribe el agente sale en burbujas, como escribe una persona desde el celu: cada bloque separado por una
+ * línea en blanco es un mensaje aparte (pedido del dueño de Gozza 03/12/2026: "está muy IA y da respuestas muy largas").
+ */
+export function burbujas(texto: string): string[] {
+  return paraInstagram(texto)
+    .split(/\n[ \t]*\n+/)
+    .map((b) => b.trim())
+    .filter(Boolean)
+    .flatMap((b) => partir(b));
+}
+
+/** Pausa entre burbujas: que no lleguen todas pegadas en el mismo segundo. */
+const PAUSA_BURBUJA_MS = Number(process.env.INSTAGRAM_PAUSA_BURBUJA_MS ?? 1200);
+
+/**
+ * Manda un mensaje directo. Solo funciona dentro de las 24 h desde el último mensaje de la persona (regla de Meta).
+ * Con `enBurbujas` (lo que escribe el agente), cada párrafo sale como un mensaje aparte.
+ */
+export async function enviarMensaje(cuenta: string, token: string, destinatario: string, texto: string, enBurbujas = false): Promise<void> {
+  const partes = enBurbujas ? burbujas(texto) : partir(paraInstagram(texto));
+  for (const [i, parte] of partes.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, enBurbujas ? PAUSA_BURBUJA_MS : 0));
     await graph(token, `${cuenta}/messages`, { metodo: "POST", cuerpo: { recipient: { id: destinatario }, message: { text: parte } } });
   }
 }
