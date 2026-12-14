@@ -40,8 +40,11 @@ export interface Ficha {
     /** Cupón para pedir de la carta en la web. El agente lo ofrece solo si /api/cupon dice que hoy está vigente. */
     cupon_web?: { codigo: string; condiciones: string };
   };
-  /** Texto que el agente lee en vivo y se inserta en {{conocimiento}} de la plantilla (por ejemplo, el manual del sistema del cliente). */
-  conocimiento?: { url: string };
+  /**
+   * Texto que el agente lee en vivo y se inserta en {{conocimiento}} de la plantilla (por ejemplo, el manual del sistema del cliente).
+   * Si es largo y tiene títulos, va solo el índice y el agente lee las secciones con leer_manual; entero = true lo manda completo.
+   */
+  conocimiento?: { url: string; entero?: boolean };
   /** Burbuja de chat en la web del cliente. Apagada si falta o activo = false. */
   chat_web?: ChatWeb;
   /** Cuenta de Instagram del cliente (mensajes, comentarios y cola de publicaciones). Apagado si falta. */

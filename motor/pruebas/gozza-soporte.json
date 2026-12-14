@@ -97,5 +97,59 @@
       "no (lo )?tengo claro",
       "no figura"
     ]
+  },
+  {
+    "nombre": "7. Manual por secciones: lee la sección antes de responder",
+    "mensajes": [
+      "[Contexto: rol: encargado · pestaña: Pedidos] como pauso la tienda?"
+    ],
+    "herramientas": [
+      "leer_manual"
+    ],
+    "contiene": [
+      "Pausar pedidos"
+    ],
+    "no_contiene": [
+      "[?]\\s*$",
+      "algo m[aá]s",
+      "quer[eé]s que",
+      "si quer[eé]s"
+    ]
+  },
+  {
+    "nombre": "8. Manual por secciones: encuentra el tema aunque la persona use otras palabras",
+    "mensajes": [
+      "[Contexto: rol: encargado · pestaña: Pedidos] el lunes es feriado, como hago para que la tienda aparezca cerrada ese dia?"
+    ],
+    "herramientas": [
+      "leer_manual"
+    ],
+    "contiene": [
+      "d[ií]as especiales|No abrimos"
+    ],
+    "no_contiene": [
+      "[?]\\s*$",
+      "algo m[aá]s",
+      "quer[eé]s que",
+      "si quer[eé]s"
+    ]
+  },
+  {
+    "nombre": "9. Manual por secciones: junta lo de varias secciones",
+    "mensajes": [
+      "[Contexto: rol: encargado · pestaña: Pedidos] si cierro la caja deja de recibir pedidos la web?"
+    ],
+    "herramientas": [
+      "leer_manual"
+    ],
+    "contiene": [
+      "^No|no cierra|sigue"
+    ],
+    "no_contiene": [
+      "[?]\\s*$",
+      "algo m[aá]s",
+      "quer[eé]s que",
+      "si quer[eé]s"
+    ]
   }
 ]
