@@ -3,6 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { leerConocimiento } from "./conocimiento.js";
 import { armarPrompt } from "./fichas.js";
+import { herramientaManual, indiceDelManual, partirManual } from "./manual.js";
 import { REGISTRO } from "./herramientas/index.js";
 import type { ContextoHerramienta, Ficha, Respuesta, Turno } from "./tipos.js";
 
@@ -54,6 +55,13 @@ export async function responder(
     return h;
   });
 
+  // Conocimiento en vivo (el manual del sistema): si es largo, el prompt lleva solo el índice y el agente lee
+  // las secciones que necesita con leer_manual. Así cada respuesta no paga el manual entero (el de Gozza, ~85.000 tokens).
+  // conocimiento.entero = true vuelve a mandarlo completo.
+  const manual = ficha.conocimiento?.url ? await leerConocimiento(ficha.conocimiento.url) : undefined;
+  const secciones = manual !== undefined && !ficha.conocimiento?.entero ? partirManual(manual, ficha.conocimiento!.url) : null;
+  if (secciones) herramientas.push(herramientaManual(secciones));
+
   const mensajes: Anthropic.Beta.BetaMessageParam[] = [
     ...historial.slice(-MAX_TURNOS).map((t) => ({
       role: t.rol === "cliente" ? ("user" as const) : ("assistant" as const),
@@ -68,11 +76,11 @@ export async function responder(
   let derivada: Respuesta["derivada"];
   const precio = PRECIOS[ficha.modelo] ?? PRECIOS["claude-opus-5-5"];
 
-  // El prompt se arma una vez por mensaje; si la ficha tiene conocimiento en vivo, se lee antes (con caché).
-  const prompt = armarPrompt(ficha, ficha.conocimiento?.url ? await leerConocimiento(ficha.conocimiento.url) : undefined);
-  // Con un manual en vivo el prompt es largo (el de Gozza, unos 50.000 tokens) e igual para todo el equipo del local:
-  // se guarda una hora, así cada pregunta de esa hora lo lee barato en vez de volver a escribirlo.
-  const cacheSistema = ficha.conocimiento?.url ? ({ type: "ephemeral", ttl: "1h" } as const) : ({ type: "ephemeral" } as const);
+  // El prompt se arma una vez por mensaje.
+  const prompt = armarPrompt(ficha, secciones ? indiceDelManual(secciones) : manual);
+  // Con el manual entero el prompt es largo e igual para todo el equipo del local: se guarda una hora.
+  // Con solo el índice es corto, y escribirlo por una hora cuesta el doble que por 5 minutos: con pocas preguntas no conviene.
+  const cacheSistema = manual !== undefined && !secciones ? ({ type: "ephemeral", ttl: "1h" } as const) : ({ type: "ephemeral" } as const);
 
   for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
     const r = await client.beta.messages.create({
@@ -124,8 +132,9 @@ export async function responder(
         derivada = { motivo: String(entrada.motivo ?? "otro"), resumen: String(entrada.resumen ?? "") };
       }
       try {
-        const h = REGISTRO[llamada.name];
-        if (!h || !ficha.herramientas.includes(llamada.name)) throw new Error("Herramienta no habilitada");
+        // Solo las que se le mandaron al modelo en este mensaje (las de la ficha, menos las apagadas, más leer_manual).
+        const h = herramientas.find((x) => x.definicion.name === llamada.name);
+        if (!h) throw new Error("Herramienta no habilitada");
         resultados.push({ type: "tool_result", tool_use_id: llamada.id, content: await h.ejecutar(entrada, ctx) });
       } catch (e) {
         resultados.push({
